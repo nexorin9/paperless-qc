@@ -1,0 +1,56 @@
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Python virtual environments
+venv/
+.venv/
+ENV/
+env/
+
+# Node dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+*.egg-info/
+*.whl
+
+# Coverage and testing
+.coverage
+coverage/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+
+# Logs
+logs/
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+__pycache__/
+*.pyc
+*.pyo
+
+# Data and runtime
+data/
+*.sqlite
+*.sqlite3
+
+# Score and metrics (round metadata)
+score.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

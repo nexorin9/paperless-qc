@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>病历归档质检看板</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+        }
+        #app {
+            min-height: 100vh;
+        }
+        .header {
+            background: #001529;
+            color: white;
+            padding: 0 24px;
+            line-height: 64px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #1890ff;
+        }
+        .stat-value.warning {
+            color: #faad14;
+        }
+        .stat-value.danger {
+            color: #ff4d4f;
+        }
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 16px;
+            padding-left: 8px;
+            border-left: 4px solid #1890ff;
+        }
+        .upload-area {
+            background: white;
+            border-radius: 8px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .upload-btn {
+            display: inline-block;
+            background: #1890ff;
+            color: white;
+            padding: 12px 32px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        .upload-btn:hover {
+            background: #40a9ff;
+        }
+        input[type="file"] {
+            display: none;
+        }
+        .task-list {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .task-item {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .task-item:last-child {
+            border-bottom: none;
+        }
+        .task-info {
+            flex: 1;
+        }
+        .task-id {
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .task-meta {
+            color: #999;
+            font-size: 12px;
+        }
+        .task-status {
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .status-pending {
+            background: #f5f5f5;
+            color: #666;
+        }
+        .status-processing {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+        .status-completed {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .status-failed {
+            background: #fff2f0;
+            color: #ff4d4f;
+        }
+        .detail-btn {
+            background: #1890ff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 12px;
+        }
+        .detail-btn:hover {
+            background: #40a9ff;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 48px;
+            color: #999;
+        }
+        .issue-list {
+            margin-top: 24px;
+        }
+        .issue-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .issue-table th {
+            background: #fafafa;
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+            border-bottom: 2px solid #e8e8e8;
+        }
+        .issue-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e8e8e8;
+        }
+        .issue-page {
+            font-weight: bold;
+            color: #1890ff;
+        }
+        .issue-type {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .type-blur {
+            background: #fff7e6;
+            color: #fa8c16;
+        }
+        .type-missing {
+            background: #fff1f0;
+            color: #ff4d4f;
+        }
+        .type-field {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .loading {
+            text-align: center;
+            padding: 24px;
+            color: #999;
+        }
+        .score-gauge {
+            text-align: center;
+            padding: 20px;
+        }
+        .score-number {
+            font-size: 48px;
+            font-weight: bold;
+        }
+        .score-good { color: #52c41a; }
+        .score-warning { color: #faad14; }
+        .score-danger { color: #ff4d4f; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">病历归档质检系统</div>
+        <div class="container">
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-label">总任务数</div>
+                    <div class="stat-value">{{ stats.total }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">已完成</div>
+                    <div class="stat-value" style="color: #52c41a">{{ stats.completed }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">处理中</div>
+                    <div class="stat-value" style="color: #1890ff">{{ stats.processing }}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">失败</div>
+                    <div class="stat-value" :class="{danger: stats.failed > 0}">{{ stats.failed }}</div>
+                </div>
+            </div>
+
+            <div class="upload-area">
+                <input type="file" id="fileInput" accept=".pdf" @change="handleFileUpload">
+                <label for="fileInput" class="upload-btn">上传 PDF 病历文件</label>
+                <p style="color: #999; margin-top: 12px; font-size: 14px;">支持 PDF 文件，最大 50MB</p>
+            </div>
+
+            <h3 class="section-title">任务列表</h3>
+            <div class="task-list">
+                <div v-if="loading" class="loading">加载中...</div>
+                <div v-else-if="tasks.length === 0" class="empty-state">暂无任务，上传 PDF 开始质检</div>
+                <div v-else>
+                    <div v-for="task in tasks" :key="task.task_id" class="task-item">
+                        <div class="task-info">
+                            <div class="task-id">{{ task.task_id.substring(0, 8) }}...</div>
+                            <div class="task-meta">{{ task.filename }} | {{ task.created_at }}</div>
+                        </div>
+                        <span :class="['task-status', 'status-' + task.status.toLowerCase()]">{{ task.status }}</span>
+                        <button v-if="task.status === 'COMPLETED' && task.has_result" class="detail-btn" @click="viewDetail(task.task_id)">查看报告</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="selectedTask" class="issue-list">
+                <h3 class="section-title">任务详情 - {{ selectedTask.task_id.substring(0, 8) }}...</h3>
+                <div class="stat-card" style="margin-bottom: 16px;">
+                    <div class="score-gauge">
+                        <div class="stat-label">质量评分</div>
+                        <div :class="['score-number', scoreClass]">{{ selectedTask.result.quality_score }}</div>
+                    </div>
+                </div>
+                <table class="issue-table">
+                    <thead>
+                        <tr>
+                            <th>页码</th>
+                            <th>问题类型</th>
+                            <th>描述</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="issue in selectedTask.result.issues" :key="issue.page">
+                            <td class="issue-page">{{ issue.page }}</td>
+                            <td><span :class="['issue-type', 'type-' + issue.type]">{{ issue.type }}</span></td>
+                            <td>{{ issue.description }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    tasks: [],
+                    loading: false,
+                    selectedTask: null,
+                    apiBase: 'http://127.0.0.1:8000'
+                };
+            },
+            computed: {
+                stats() {
+                    return {
+                        total: this.tasks.length,
+                        completed: this.tasks.filter(t => t.status === 'COMPLETED').length,
+                        processing: this.tasks.filter(t => t.status === 'PROCESSING').length,
+                        failed: this.tasks.filter(t => t.status === 'FAILED').length
+                    };
+                },
+                scoreClass() {
+                    if (!this.selectedTask) return '';
+                    const score = this.selectedTask.result.quality_score;
+                    if (score >= 80) return 'score-good';
+                    if (score >= 60) return 'score-warning';
+                    return 'score-danger';
+                }
+            },
+            mounted() {
+                this.loadTasks();
+                this.pollTasks();
+            },
+            methods: {
+                async loadTasks() {
+                    try {
+                        const response = await axios.get(this.apiBase + '/api/reports');
+                        this.tasks = response.data.tasks || [];
+                    } catch (e) {
+                        console.error('Failed to load tasks:', e);
+                    }
+                },
+                pollTasks() {
+                    setInterval(() => this.loadTasks(), 5000);
+                },
+                async handleFileUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    const formData = new FormData();
+                    formData.append('file', file);
+
+                    try {
+                        const response = await axios.post(this.apiBase + '/api/upload', formData, {
+                            headers: { 'Content-Type': 'multipart/form-data' }
+                        });
+                        alert('文件上传成功，任务ID: ' + response.data.task_id);
+                        this.loadTasks();
+                    } catch (e) {
+                        alert('上传失败: ' + (e.response?.data?.detail || e.message));
+                    }
+
+                    event.target.value = '';
+                },
+                async viewDetail(taskId) {
+                    try {
+                        const response = await axios.get(this.apiBase + '/api/status/' + taskId);
+                        this.selectedTask = response.data;
+                    } catch (e) {
+                        alert('获取详情失败: ' + e.message);
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
